@@ -1,0 +1,134 @@
+select * from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales` limit 100;
+
+ select
+ COUNT(*) AS total_rows,
+ COUNT(DISTINCT transaction_id) AS distinct_transaction_ids,
+ MIN(transaction_date) AS earliest_date,
+ MAX(transaction_date) AS latest_date
+ FROM brightcoffee.coffeeshop.bright_coffee_shop_sales;
+
+ Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE transaction_id IS NULL;
+ 
+ Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE transaction_date IS NULL;
+
+Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE transaction_time IS NULL;
+
+Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE transaction_qty IS NULL;
+
+Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE store_id IS NULL;
+
+Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE store_location IS NULL;
+
+Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE product_id IS NULL;
+
+Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE unit_price IS NULL;
+
+Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE product_category IS NULL;
+
+ Select *
+ from `brightcoffee`.`coffeeshop`.`bright_coffee_shop_sales`
+ WHERE product_category IS NULL;
+
+
+SELECT
+    transaction_id,
+    COUNT(*) AS duplicate_count
+FROM brightcoffee.coffeeshop.bright_coffee_shop_sales
+GROUP BY transaction_id
+HAVING COUNT(*) > 1
+ORDER BY duplicate_count DESC;
+
+
+SELECT
+    MIN(transaction_qty) AS min_qty,
+    MAX(transaction_qty) AS max_qty,
+    SUM(CASE WHEN CAST(unit_price AS STRING) LIKE '%,%' THEN 1 ELSE 0 END) AS prices_with_commas,
+    MIN(CAST(REPLACE(CAST(unit_price AS STRING), ',', '.') AS DECIMAL(10,2))) AS min_price,
+    MAX(CAST(REPLACE(CAST(unit_price AS STRING), ',', '.') AS DECIMAL(10,2))) AS max_price
+FROM brightcoffee.coffeeshop.bright_coffee_shop_sales;
+
+
+SELECT
+    MIN(transaction_date) AS start_date,
+    MAX(transaction_date) AS end_date,
+    MIN(HOUR(transaction_time)) AS earliest_hour,
+    MAX(HOUR(transaction_time)) AS latest_hour
+FROM brightcoffee.coffeeshop.bright_coffee_shop_sales;
+
+SELECT
+    product_category,
+    product_type,
+    COUNT(*) AS total_rows
+FROM brightcoffee.coffeeshop.bright_coffee_shop_sales
+GROUP BY product_category, product_type
+ORDER BY product_category, product_type;  
+
+-- create time buckets, cast unit_price, and calculate total_amount
+CREATE OR REPLACE TABLE brightcoffee.coffeeshop.bright_coffee_shop_clean AS
+SELECT
+    *,
+    -- Cast unit_price properly (replace commas with dots)
+    CAST(REPLACE(CAST(unit_price AS STRING), ',', '.') AS DECIMAL(10, 2)) AS clean_unit_price,
+
+    -- Compute total_amount = unit_price * transaction_qty
+    CAST(REPLACE(CAST(unit_price AS STRING), ',', '.') AS DECIMAL(10, 2)) * transaction_qty AS total_amount,
+
+    -- Create 30-minute transaction_time_bucket (e.g., '07:00', '07:30')
+    CONCAT(
+        LPAD(HOUR(transaction_time), 2, '0'), ':',
+        CASE WHEN MINUTE(transaction_time) < 30 THEN '00' ELSE '30' END
+    ) AS transaction_time_bucket
+FROM brightcoffee.coffeeshop.bright_coffee_shop_sales;
+
+-- 2. Group by product types and 30-minute time buckets
+SELECT
+    transaction_time_bucket,
+    product_category,
+    product_type,
+    COUNT(*) AS total_transactions,
+    SUM(transaction_qty) AS total_units_sold,
+    SUM(total_amount) AS total_revenue
+FROM brightcoffee.coffeeshop.bright_coffee_shop_clean
+GROUP BY
+    transaction_time_bucket,
+    product_category,
+    product_type
+ORDER BY
+    transaction_time_bucket ASC,
+    total_revenue DESC;
+
+
+    SELECT 
+    store_location,
+    transaction_time_bucket,
+    product_category,
+    product_type,
+    product_detail,
+    COUNT(DISTINCT transaction_id) AS total_transactions,
+    SUM(transaction_qty) AS total_units_sold,
+    ROUND(SUM(total_amount),2) AS total_revenue
+    FROM brightcoffee.coffeeshop.bright_coffee_shop_clean
+    GROUP BY
+     store_location,
+     transaction_time_bucket,
+     product_category,
+     product_type,
+     product_detail;
